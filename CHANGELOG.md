@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/compare/0.3.0...0.3.0) (2026-12-21)
+
+
+### Release-As
+
+* 0.3.0 ([81ffaa0](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/commit/81ffaa01c84c972e0505530a86aa84324bd74f0a))
+
+
+### Features
+
+* update skill frontmatter ([#162](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/issues/162)) ([ccb0108](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/commit/ccb01087cd53d2b8d56d587d754c0b66e313254c))
+
+
+### Bug Fixes
+
+* **ci:** escape regex backslashes in renovate.json5 ([#173](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/issues/173)) ([a45731e](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/commit/a45731ec325cebbc72cd3cbeee73f46b4ffbd9fc))
+* update BQ skills to be less restrictive ([#171](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/issues/171)) ([40b5dbe](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/commit/40b5dbe9f4d61d725e6ef051a385c1592603ea30))
+
 ## [0.3.0](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/compare/0.3.0...0.3.0) (2026-11-20)
 
 
