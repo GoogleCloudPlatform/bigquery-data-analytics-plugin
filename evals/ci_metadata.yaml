@@ -19,4 +19,4 @@
 ############################################################
 
 extension_id: bigquery-data-analytics
-release_version: ${RELEASE_VERSION}
+release_version: !ENV ${RELEASE_VERSION}
