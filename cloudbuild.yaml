@@ -17,53 +17,96 @@ options:
 
 steps:
 
-  # --- Evaluation Step ---
-  - name: 'us-central1-docker.pkg.dev/cloud-db-nl2sql/evalbench/eval_server:latest'
+  # Check PR evaluation gate without reading or executing any /workspace files.
+  - id: 'check-eval-gate'
+    name: 'us-central1-docker.pkg.dev/cloud-db-nl2sql/evalbench/eval_server:latest'
     entrypoint: 'bash'
-    # Decrypts the secret from Secret Manager into the GITHUB_TOKEN environment variable
     secretEnv: ['GITHUB_TOKEN']
+    volumes:
+      - name: 'eval-gate'
+        path: '/eval-gate'
     args:
       - '-c'
       - |
-        set -e
+        set -euo pipefail
 
-        echo "Fetching PR data from GitHub API..."
+        printf 'false\n' > /eval-gate/should_run
 
-        # Fetch PR data and status code
-        HTTP_STATUS=$(curl -s -o pr_data.json -w "%{http_code}" -H "Authorization: token $$GITHUB_TOKEN" \
+        echo "Fetching PR metadata from GitHub API..."
+        HTTP_STATUS=$(curl -sSL --proto '=https' -o /tmp/pr_data.json -w "%{http_code}" \
+          -H "Authorization: token $$GITHUB_TOKEN" \
+          -H "Accept: application/vnd.github+json" \
           "https://api.github.com/repos/$REPO_FULL_NAME/pulls/$_PR_NUMBER")
 
         if [ "$$HTTP_STATUS" -ne 200 ]; then
-          echo "Error fetching PR data: HTTP $$HTTP_STATUS"
-          cat pr_data.json
+          echo "Error fetching PR metadata: HTTP $$HTTP_STATUS"
           exit 1
         fi
 
-        PR_DATA=$(cat pr_data.json)
-
-        # Extract title from PR data (Use $$ to escape bash variables)
-        PR_TITLE=$(echo "$$PR_DATA" | jq -r '.title')
-
-        # Check if execution labels are present using exact matching via jq
-        if ! jq -e '.labels | any(.name == "autorelease: pending" or .name == "ci:run-evals")' pr_data.json > /dev/null; then
-          echo "PR does not have 'autorelease: pending' or 'ci:run-evals' label. Skipping execution."
+        # Allow only same-repo PRs (including release-please) or repo members/collaborators.
+        if ! jq -e '(.head.repo.full_name != null and .head.repo.full_name == .base.repo.full_name) or (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR")' /tmp/pr_data.json > /dev/null; then
+          echo "PR is from an untrusted external fork. Skipping evaluation."
           exit 0
         fi
-        echo "Execution label detected. Processing release version context..."
 
-        # Determine Release Version based on branch name
-        if [[ "$_HEAD_BRANCH" == release-please-* ]]; then
-          if [[ "$$PR_TITLE" =~ release\ ([0-9]+\.[0-9]+\.[0-9]+) ]]; then
-            export RELEASE_VERSION="$${BASH_REMATCH[1]}"
-          else
-            export RELEASE_VERSION="pr-$_PR_NUMBER-release-unknown"
-          fi
-        else
-          export RELEASE_VERSION="pr-$_PR_NUMBER-ci-run-evals"
+        if ! jq -e '.labels | any(.name == "autorelease: pending" or .name == "ci:run-evals")' /tmp/pr_data.json > /dev/null; then
+          echo "PR does not have 'autorelease: pending' or 'ci:run-evals' label. Skipping evaluation."
+          exit 0
         fi
 
-        # Workaround for evalbench bug: settings are only applied if path basename matches extension ID
-        ln -s /workspace /workspace/bigquery-data-analytics
+        # Guard against stale builds if the PR head moved after the trigger fired.
+        PR_HEAD_SHA=$(jq -r '.head.sha // empty' /tmp/pr_data.json)
+        if [ -n "$COMMIT_SHA" ] && [ -n "$$PR_HEAD_SHA" ] && [ "$$PR_HEAD_SHA" != "$COMMIT_SHA" ]; then
+          echo "PR head SHA ($$PR_HEAD_SHA) does not match built COMMIT_SHA ($COMMIT_SHA). Skipping stale build."
+          exit 0
+        fi
+
+        echo "Execution label detected. Resolving release version context..."
+        PR_TITLE=$(jq -r '.title // empty' /tmp/pr_data.json)
+        if [[ "$_HEAD_BRANCH" == release-please-* ]]; then
+          if [[ "$$PR_TITLE" =~ release\ ([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+            RELEASE_VERSION="$${BASH_REMATCH[1]}"
+          else
+            RELEASE_VERSION="pr-$_PR_NUMBER-release-unknown"
+          fi
+        else
+          RELEASE_VERSION="pr-$_PR_NUMBER-ci-run-evals"
+        fi
+
+        if [[ ! "$$RELEASE_VERSION" =~ ^[A-Za-z0-9._-]+$$ ]]; then
+          echo "Invalid release version format: $$RELEASE_VERSION"
+          exit 1
+        fi
+
+        printf '%s\n' "$$RELEASE_VERSION" > /eval-gate/release_version
+        printf 'true\n' > /eval-gate/should_run
+
+  # Run evaluation. Do not mount GITHUB_TOKEN here: this step loads PR configs and extension code.
+  - id: 'run-evals'
+    name: 'us-central1-docker.pkg.dev/cloud-db-nl2sql/evalbench/eval_server:latest'
+    entrypoint: 'bash'
+    volumes:
+      - name: 'eval-gate'
+        path: '/eval-gate'
+    args:
+      - '-c'
+      - |
+        set -euo pipefail
+
+        if [ "$(cat /eval-gate/should_run 2>/dev/null || echo false)" != "true" ]; then
+          echo "Evaluation gate not enabled. Skipping evaluation."
+          exit 0
+        fi
+
+        RELEASE_VERSION="$(cat /eval-gate/release_version)"
+        if [[ ! "$$RELEASE_VERSION" =~ ^[A-Za-z0-9._-]+$$ ]]; then
+          echo "Invalid release version from gate step."
+          exit 1
+        fi
+        export RELEASE_VERSION
+
+        # Workaround for evalbench bug: settings are only applied if path basename matches extension ID.
+        ln -sfn /workspace /workspace/bigquery-data-analytics
         cd /evalbench
 
         export EVAL_GCP_PROJECT_ID=$PROJECT_ID
@@ -71,14 +114,10 @@ steps:
         export EVAL_GCP_PROJECT_REGION=$_EVAL_REGION
         export EVAL_REPORTING_PROJECT=$_EVAL_REPORTING_PROJECT
 
-
-        # Combine CI metadata with run config
+        # Combine CI metadata with run config (EvalBench expands !ENV in YAML and placeholders in dataset JSON).
+        printf '\n' >> /workspace/evals/run_config.yaml
         cat /workspace/evals/ci_metadata.yaml >> /workspace/evals/run_config.yaml
 
-        # Substitute environment variables in model_config.yaml
-        python3 /workspace/evals/substitute_env.py
-
-        cd /evalbench
         export PYTHONPATH=./evalbench:./evalbench/evalproto
         export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
 
