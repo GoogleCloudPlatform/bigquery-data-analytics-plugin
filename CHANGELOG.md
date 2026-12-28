@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.0](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/compare/0.3.0...0.3.0) (2026-12-28)
+
+
+### Release-As
+
+* 0.3.0 ([81ffaa0](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/commit/81ffaa01c84c972e0505530a86aa84324bd74f0a))
+
+
+### Features
+
+* update skill frontmatter ([#162](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/issues/162)) ([ccb0108](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/commit/ccb01087cd53d2b8d56d587d754c0b66e313254c))
+
+
+### Bug Fixes
+
+* **ci:** escape regex backslashes in renovate.json5 ([#173](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/issues/173)) ([a45731e](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/commit/a45731ec325cebbc72cd3cbeee73f46b4ffbd9fc))
+* **ci:** isolate GITHUB_TOKEN and use native EvalBench env expansion ([#174](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/issues/174)) ([e4c122f](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/commit/e4c122fa0708f03c6a28c5e1635fb07ba355fc93))
+* **evals:** migrate judge model to gemini-3.8-flash on global endpoint ([#175](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/issues/175)) ([67b13de](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/commit/67b13de7f194deb8b82d651a4629f28829e65086))
+* update BQ skills to be less restrictive ([#171](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/issues/171)) ([40b5dbe](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/commit/40b5dbe9f4d61d725e6ef051a385c1592603ea30))
+
 ## [0.3.0](https://github.com/GoogleCloudPlatform/bigquery-data-analytics-plugin/compare/0.3.0...0.3.0) (2026-11-20)
 
 
